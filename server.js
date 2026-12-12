@@ -6,21 +6,17 @@ const QRCode = require('qrcode');
 const app = express();
 app.use(express.json());
 
-// Sirve los archivos estáticos de la carpeta /public (incluyendo public/index.html en "/")
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
-// Ruta explícita hacia public/index.html
 app.get('/', (req, res) => {
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
-// Almacenes en memoria para la demo
 const ordenes = new Map();
 const transaccionesProcesadas = new Set();
 const colaJukebox = [];
 
-// Ruta de verificación de estado de la API
 app.get('/api/status', (req, res) => {
   res.json({
     proyecto: 'Jukebox Social',
@@ -28,7 +24,7 @@ app.get('/api/status', (req, res) => {
   });
 });
 
-// 1. Crea un QR CoDi en pey y genera la imagen QR a partir de qrString
+// Crea un QR CoDi en pey y genera la imagen QR a partir de qrString
 app.post('/api/cobros/jukebox', async (req, res) => {
   try {
     const {
@@ -83,7 +79,7 @@ app.post('/api/cobros/jukebox', async (req, res) => {
       });
     }
 
-    // Genera imagen QR escaneable a partir de qrString (si viene en la respuesta)
+    // Genera imagen QR escaneable a partir de qrString
     let qrDataUrl = null;
     if (dataPey.qrString) {
       qrDataUrl = await QRCode.toDataURL(dataPey.qrString, {
@@ -135,7 +131,7 @@ app.post('/api/cobros/jukebox', async (req, res) => {
   }
 });
 
-// 2. Webhook para recibir pagos de QR CoDi (codi.qr.payment_received)
+// Webhook para recibir pagos de QR CoDi (codi.qr.payment_received)
 app.post('/api/webhooks/pey', (req, res) => {
   const evento = req.body;
   console.log('Webhook recibido de pey:', JSON.stringify(evento));
