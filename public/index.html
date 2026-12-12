@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jukebox Social — CoDi en Vivo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .vinyl-spinning {
+      animation: spinVinyl 7s linear infinite;
+    }
+
+    .vinyl-paused {
+      animation: spinVinyl 7s linear infinite;
+      animation-play-state: paused;
+    }
+
+    .vinyl-grooves {
+      background:
+        radial-gradient(circle at center, transparent 28%, rgba(255,255,255,0.06) 29%, transparent 30%),
+        radial-gradient(circle at center, transparent 40%, rgba(255,255,255,0.05) 41%, transparent 42%),
+        radial-gradient(circle at center, transparent 52%, rgba(255,255,255,0.06) 53%, transparent 54%),
+        radial-gradient(circle at center, transparent 64%, rgba(255,255,255,0.05) 65%, transparent 66%),
+        radial-gradient(circle at center, transparent 76%, rgba(255,255,255,0.07) 77%, transparent 78%),
+        conic-gradient(from 45deg, #0f172a, #1e293b, #090d16, #1e293b, #0f172a);
+    }
+
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+
+    .eq-bar {
+      transform-origin: bottom;
+      animation: eqBounce 0.9s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyan-500 selection:text-slate-950">
+  <!-- Barra superior de navegación entre pantallas -->
+  <header class="border-b border-slate-800/90 bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center font-extrabold text-slate-950 shadow-lg shadow-cyan-500/20">
+          JS
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">Jukebox Social</h1>
+          <p id="sync-status" class="text-xs text-slate-400 mt-1">Conectando con servidor...</p>
+        </div>
+      </div>
+
+      <!-- Selector de Pantalla (Asistente vs Escenario) -->
+      <nav class="flex bg-slate-900 p-1 rounded-xl border border-slate-800" aria-label="Selector de vista">
+        <button
+          id="tab-pagar"
+          type="button"
+          onclick="switchView('pagar')"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-cyan-500 text-slate-950 shadow cursor-pointer"
+        >
+          1. Pantalla de Pago (Móvil)
+        </button>
+        <button
+          id="tab-pantalla"
+          type="button"
+          onclick="switchView('pantalla')"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white cursor-pointer"
+        >
+          2. Pantalla Escenario (Vinilo)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-10">
+    <!-- ========================================================= -->
+    <!-- VISTA 1: PANTALLA EXCLUSIVA PARA PEDIR Y PAGAR CON CODI   -->
+    <!-- ========================================================= -->
+    <section id="view-pagar" class="max-w-lg mx-auto">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+        <div class="mb-6">
+          <span class="inline-block text-xs font-semibold uppercase tracking-wider text-cyan-400 bg-cyan-950/70 border border-cyan-800/60 px-3 py-1 rounded-full">
+            Paso 1 · Asistente
+          </span>
+          <h2 class="text-2xl font-bold mt-2">Pide tu canción</h2>
+          <p class="text-sm text-slate-400 mt-1">Selecciona una pista disponible y paga con QR CoDi para enviarla al escenario.</p>
+        </div>
+
+        <form id="form-pedido" class="space-y-4">
+          <!-- Selector de modo: Catálogo rápido vs Canción personalizada -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="select-cancion" class="block text-sm font-medium text-slate-300">
+                Elige o escribe una canción
+              </label>
+              <button
+                id="btn-toggle-custom"
+                type="button"
+                onclick="toggleModoCancion()"
+                class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+              >
+                + Escribir otra canción
+              </button>
+            </div>
+
+            <!-- Modo 1: Lista rápida -->
+            <div id="box-catalogo">
+              <select
+                id="select-cancion"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+              ></select>
+            </div>
+
+            <!-- Modo 2: Canción personalizada del cliente -->
+            <div id="box-custom" class="hidden space-y-2.5 bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+              <input
+                id="input-custom-titulo"
+                type="text"
+                maxlength="45"
+                placeholder="Ej. Tarde de Lluvia — Jazz Café"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+              <div>
+                <label for="select-estilo" class="block text-xs text-slate-400 mb-1">
+                  Ambiente sonoro en sala
+                </label>
+                <select
+                  id="select-estilo"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
+                >
+                  <option value="track_01">Lo-Fi Chill (Suave)</option>
+                  <option value="track_03">Acústica de Tarde (Cálida)</option>
+                  <option value="track_04">Beats de Café (Rítmica)</option>
+                  <option value="track_05">Noche de Vinilo (Clásica)</option>
+                  <option value="track_02">Synthwave Nocturno (Electrónica)</option>
+                </select>
+              </div>
+            </div>
+
+            <p class="text-xs text-slate-400 mt-1.5">
+              Las canciones que ya están en la cola aparecen bloqueadas para no repetirse.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="input-alias" class="block text-sm font-medium text-slate-300 mb-1.5">
+                Tu alias o dedicatoria
+              </label>
+              <input
+                id="input-alias"
+                type="text"
+                maxlength="28"
+                value="Arantza"
+                placeholder="Ej. Mesa 4 · Arantza"
+                required
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label for="input-monto" class="block text-sm font-medium text-slate-300 mb-1.5">
+                Monto (MXN)
+              </label>
+              <input
+                id="input-monto"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value="1"
+                required
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+          </div>
+
+          <button
+            id="btn-generar"
+            type="submit"
+            class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
+          >
+            Generar QR CoDi para pagar
+          </button>
+        </form>
+
+        <!-- Mensaje de estado / alerta -->
+        <div id="pay-feedback" class="hidden mt-4 rounded-xl px-4 py-3 text-sm border"></div>
+
+        <!-- Tarjeta del QR real generado por pey -->
+        <div id="qr-card" class="hidden mt-6 bg-slate-950 border border-slate-800 rounded-2xl p-5 text-center">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
+            <span>Referencia: <strong id="qr-ref" class="text-slate-200 font-mono">-</strong></span>
+            <span id="qr-badge" class="px-2.5 py-0.5 rounded-full font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              PENDIENTE
+            </span>
+          </div>
+
+          <div class="bg-white p-3 rounded-2xl inline-block shadow-md">
+            <img id="qr-img" alt="Código QR CoDi" class="w-48 h-48 object-contain" />
+          </div>
+
+          <p id="qr-song-label" class="text-sm font-semibold text-white mt-3">-</p>
+          <p class="text-xs text-slate-400 mt-1">Escanea el QR con tu app bancaria CoDi. Esta pantalla detecta el pago automáticamente.</p>
+
+          <div class="mt-4 flex flex-col sm:flex-row gap-2">
+            <button
+              id="btn-simular-pago"
+              type="button"
+              onclick="simularPagoWebhook()"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer"
+            >
+              Simular webhook de pago
+            </button>
+            <button
+              type="button"
+              onclick="switchView('pantalla')"
+              class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer"
+            >
+              Ver Pantalla Vinilo →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VISTA 2: PANTALLA ESCENARIO CON DISCO DE VINILO AL CENTRO -->
+    <!-- ========================================================= -->
+    <section id="view-pantalla" class="hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Columna izquierda / central: Disco de Vinilo giratorio -->
+        <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-3xl p-6 sm:p-10 flex flex-col items-center text-center shadow-2xl relative overflow-hidden">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-700/50 text-emerald-300 text-xs font-semibold mb-6">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            EN VIVO EN SALA
+          </div>
+
+          <!-- Disco de vinilo grande en el centro -->
+          <div class="relative w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center my-2">
+            <div class="absolute inset-2 rounded-full bg-gradient-to-tr from-cyan-500/25 via-indigo-500/20 to-fuchsia-500/25 blur-xl"></div>
+
+            <div
+              id="vinyl-disc"
+              class="relative w-full h-full rounded-full vinyl-grooves vinyl-paused border-4 border-slate-800 shadow-[0_0_50px_rgba(0,0,0,0.85)] flex items-center justify-center"
+            >
+              <!-- Etiqueta central con el nombre de la canción -->
+              <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 p-3 flex flex-col items-center justify-center text-slate-950 shadow-inner border-4 border-slate-950/80">
+                <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest opacity-80">
+                  Jukebox Social
+                </span>
+                <span id="vinyl-label-title" class="text-xs sm:text-sm font-extrabold leading-tight line-clamp-2 mt-1 px-1">
+                  Sin pista activa
+                </span>
+                <span id="vinyl-label-alias" class="text-[10px] font-semibold opacity-85 mt-1 truncate max-w-full">
+                  Esperando pago
+                </span>
+                <div class="w-3.5 h-3.5 rounded-full bg-slate-950 border border-slate-700 mt-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ecualizador y controles de pista -->
+          <div class="mt-6 w-full max-w-md">
+            <div id="eq-bars" class="opacity-30 flex items-end justify-center gap-1.5 h-7 mb-3 transition-opacity" aria-hidden="true">
+              <span class="w-1.5 h-full bg-cyan-400 rounded-full eq-bar" style="animation-delay:0.0s"></span>
+              <span class="w-1.5 h-full bg-blue-400 rounded-full eq-bar" style="animation-delay:0.2s"></span>
+              <span class="w-1.5 h-full bg-indigo-400 rounded-full eq-bar" style="animation-delay:0.4s"></span>
+              <span class="w-1.5 h-full bg-fuchsia-400 rounded-full eq-bar" style="animation-delay:0.1s"></span>
+              <span class="w-1.5 h-full bg-cyan-400 rounded-full eq-bar" style="animation-delay:0.3s"></span>
+            </div>
+
+            <h2 id="stage-song-title" class="text-xl sm:text-2xl font-extrabold text-white">
+              Cola vacía
+            </h2>
+            <p id="stage-song-meta" class="text-sm text-slate-400 mt-1">
+              Pide una canción desde la Pantalla de Pago para iniciar el vinilo.
+            </p>
+
+            <div class="mt-5 flex flex-wrap justify-center gap-3">
+              <button
+                id="btn-toggle-audio"
+                type="button"
+                onclick="toggleAudioSala()"
+                class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer shadow-lg shadow-amber-500/20"
+              >
+                🔊 Activar sonido en sala
+              </button>
+              <button
+                type="button"
+                onclick="siguienteCancion()"
+                class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
+              >
+                ⏭ Terminar pista actual (Siguiente)
+              </button>
+              <button
+                type="button"
+                onclick="switchView('pagar')"
+                class="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs sm:text-sm font-semibold text-cyan-300 transition cursor-pointer"
+              >
+                + Pedir otra canción
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Lista en reproducción y siguientes en cola -->
+        <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold">Cola de reproducción</h3>
+              <p class="text-xs text-slate-400">Sin canciones repetidas · Confirmadas por webhook</p>
+            </div>
+            <span id="queue-count" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-cyan-300 border border-slate-700">
+              0 pistas
+            </span>
+          </div>
+
+          <ul id="stage-queue-list" class="space-y-3"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-4 px-4 text-center text-xs text-slate-500">
+    Jukebox Social 
+
+  <script>
+    const catalogo = [
+      { id: 'track_01', titulo: 'Lo-Fi Chill Puebla', duracion: '2:45' },
+      { id: 'track_02', titulo: 'Synthwave Nocturno', duracion: '3:12' },
+      { id: 'track_03', titulo: 'Acústica de Tarde', duracion: '2:58' },
+      { id: 'track_04', titulo: 'Beats de Café', duracion: '3:05' },
+      { id: 'track_05', titulo: 'Noche de Vinilo', duracion: '3:30' }
+    ];
+
+    let colaServidor = [];
+    let ordenActiva = null;
+    let modoPersonalizado = false;
+
+    function toggleModoCancion() {
+      modoPersonalizado = !modoPersonalizado;
+      const boxCatalogo = document.getElementById('box-catalogo');
+      const boxCustom = document.getElementById('box-custom');
+      const btnToggle = document.getElementById('btn-toggle-custom');
+
+      if (modoPersonalizado) {
+        boxCatalogo.classList.add('hidden');
+        boxCustom.classList.remove('hidden');
+        btnToggle.textContent = '← Volver al catálogo rápido';
+        document.getElementById('input-custom-titulo').focus();
+      } else {
+        boxCustom.classList.add('hidden');
+        boxCatalogo.classList.remove('hidden');
+        btnToggle.textContent = '+ Escribir otra canción';
+      }
+    }
+
+    function normalizarIdCancion(texto) {
+      return 'custom_' + texto
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+    }
+
+    // =========================================================
+    // MOTOR DE AUDIO AMBIENTAL (WEB AUDIO API SIN MP3 EXTERNOS)
+    // =========================================================
+    const perfilesMusicales = {
+      track_01: { tempo: 420, wave: 'sine', notes: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63] }, // Lo-Fi Chill
+      track_02: { tempo: 240, wave: 'sawtooth', notes: [220.00, 261.63, 329.63, 440.00, 392.00, 329.63] }, // Synthwave
+      track_03: { tempo: 360, wave: 'triangle', notes: [293.66, 369.99, 440.00, 587.33, 440.00, 369.99] }, // Acústica
+      track_04: { tempo: 320, wave: 'sine', notes: [196.00, 246.94, 293.66, 392.00, 329.63, 246.94] }, // Beats Café
+      track_05: { tempo: 380, wave: 'triangle', notes: [246.94, 311.13, 369.99, 493.88, 369.99, 311.13] }  // Vinilo
+    };
+
+    let audioCtx = null;
+    let audioHabilitado = false;
+    let timerMelodia = null;
+    let pistaSonandoKey = null;
+    let pasoNota = 0;
+
+    function actualizarBotonAudio() {
+      const btn = document.getElementById('btn-toggle-audio');
+      if (!btn) return;
+      if (audioHabilitado) {
+        btn.textContent = '🔇 Silenciar sonido';
+        btn.className = 'px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer shadow-lg shadow-emerald-500/20';
+      } else {
+        btn.textContent = '🔊 Activar sonido en sala';
+        btn.className = 'px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer shadow-lg shadow-amber-500/20';
+      }
+    }
+
+    function detenerMelodia() {
+      if (timerMelodia) {
+        clearInterval(timerMelodia);
+        timerMelodia = null;
+      }
+      pistaSonandoKey = null;
+    }
+
+    function reproducirNota(freq, waveType, duracionMs) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        const durSec = Math.max(0.12, duracionMs / 1000);
+
+        osc.type = waveType || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        // Envolvente suave para que suene agradable como música ambiental
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(waveType === 'sawtooth' ? 0.045 : 0.09, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + durSec + 0.02);
+      } catch (_) {}
+    }
+
+    function sincronizarMusicaConCola() {
+      if (!audioHabilitado || colaServidor.length === 0) {
+        detenerMelodia();
+        return;
+      }
+
+      const pistaActual = colaServidor[0];
+      const claveActual = pistaActual.ordenId || pistaActual.cancionId;
+      if (pistaSonandoKey === claveActual && timerMelodia) {
+        return; // Ya está sonando esta pista
+      }
+
+      detenerMelodia();
+      pistaSonandoKey = claveActual;
+      pasoNota = 0;
+
+      const estiloId = pistaActual.estiloId || (perfilesMusicales[pistaActual.cancionId] ? pistaActual.cancionId : 'track_01');
+      const perfil = perfilesMusicales[estiloId] || perfilesMusicales.track_01;
+      reproducirNota(perfil.notes[0], perfil.wave, perfil.tempo * 0.9);
+      pasoNota = 1;
+
+      timerMelodia = setInterval(() => {
+        if (!audioHabilitado || colaServidor.length === 0) {
+          detenerMelodia();
+          return;
+        }
+        const freq = perfil.notes[pasoNota % perfil.notes.length];
+        reproducirNota(freq, perfil.wave, perfil.tempo * 0.9);
+        pasoNota++;
+      }, perfil.tempo);
+    }
+
+    async function toggleAudioSala() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        audioHabilitado = !audioHabilitado;
+        actualizarBotonAudio();
+        sincronizarMusicaConCola();
+      } catch (err) {
+        console.error('No se pudo iniciar el audio del navegador:', err);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function switchView(vista) {
+      const viewPagar = document.getElementById('view-pagar');
+      const viewPantalla = document.getElementById('view-pantalla');
+      const tabPagar = document.getElementById('tab-pagar');
+      const tabPantalla = document.getElementById('tab-pantalla');
+
+      try {
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          const url = new URL(window.location);
+          url.searchParams.set('vista', vista);
+          window.history.replaceState({}, '', url);
+        }
+      } catch (_) {
+        // Ignora errores de historial en entornos aislados (blob:/srcdoc)
+      }
+
+      if (vista === 'pantalla') {
+        viewPagar.classList.add('hidden');
+        viewPantalla.classList.remove('hidden');
+        tabPantalla.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-cyan-500 text-slate-950 shadow cursor-pointer';
+        tabPagar.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white cursor-pointer';
+      } else {
+        viewPagar.classList.remove('hidden');
+        viewPantalla.classList.add('hidden');
+        tabPagar.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-cyan-500 text-slate-950 shadow cursor-pointer';
+        tabPantalla.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white cursor-pointer';
+      }
+    }
+
+    function renderCatalogo() {
+      const select = document.getElementById('select-cancion');
+      const prevValue = select.value;
+      select.innerHTML = '';
+
+      catalogo.forEach((track) => {
+        const enCola = colaServidor.some((item) => item.cancionId === track.id);
+        const opt = document.createElement('option');
+        opt.value = track.id;
+        opt.disabled = enCola;
+        opt.textContent = enCola
+          ? `${track.titulo} (${track.duracion}) — Ya en cola`
+          : `${track.titulo} (${track.duracion})`;
+        select.appendChild(opt);
+      });
+
+      if (prevValue && !colaServidor.some((i) => i.cancionId === prevValue)) {
+        select.value = prevValue;
+      } else {
+        const disponible = catalogo.find((t) => !colaServidor.some((i) => i.cancionId === t.id));
+        if (disponible) select.value = disponible.id;
+      }
+    }
+
+    function renderStage() {
+      const vinylDisc = document.getElementById('vinyl-disc');
+      const eqBars = document.getElementById('eq-bars');
+      const labelTitle = document.getElementById('vinyl-label-title');
+      const labelAlias = document.getElementById('vinyl-label-alias');
+      const stageTitle = document.getElementById('stage-song-title');
+      const stageMeta = document.getElementById('stage-song-meta');
+      const queueCount = document.getElementById('queue-count');
+      const list = document.getElementById('stage-queue-list');
+
+      queueCount.textContent = `${colaServidor.length} ${colaServidor.length === 1 ? 'pista' : 'pistas'}`;
+
+      if (colaServidor.length === 0) {
+        vinylDisc.classList.remove('vinyl-spinning');
+        vinylDisc.classList.add('vinyl-paused');
+        eqBars.classList.add('opacity-30');
+        labelTitle.textContent = 'Sin pista activa';
+        labelAlias.textContent = 'Esperando pago';
+        stageTitle.textContent = 'Cola vacía';
+        stageMeta.textContent = 'Pide una canción desde la Pantalla de Pago para iniciar el vinilo.';
+        list.innerHTML = '<li class="text-sm text-slate-400 bg-slate-950/70 border border-slate-800 rounded-2xl p-4 text-center">No hay canciones pagadas en cola todavía.</li>';
+        sincronizarMusicaConCola();
+        return;
+      }
+
+      const actual = colaServidor[0];
+      vinylDisc.classList.remove('vinyl-paused');
+      vinylDisc.classList.add('vinyl-spinning');
+      eqBars.classList.remove('opacity-30');
+      labelTitle.textContent = actual.titulo;
+      labelAlias.textContent = actual.alias;
+      stageTitle.textContent = actual.titulo;
+      stageMeta.innerHTML = `Pedida por <span class="text-cyan-300 font-semibold">${escapeHtml(actual.alias)}</span> · Ref ${escapeHtml(String(actual.numRef))} ($${Number(actual.monto).toFixed(2)} MXN)`;
+      sincronizarMusicaConCola();
+
+      list.innerHTML = '';
+      colaServidor.forEach((item, index) => {
+        const esActual = index === 0;
+        const li = document.createElement('li');
+        li.className = esActual
+          ? 'rounded-2xl p-4 bg-gradient-to-r from-cyan-950/80 to-slate-950 border border-cyan-500/50 flex items-center justify-between gap-3'
+          : 'rounded-2xl p-4 bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3';
+
+        li.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${esActual ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+              ${esActual ? '▶' : '#' + (index + 1)}
+            </span>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-white truncate">${escapeHtml(item.titulo)}</p>
+              <p class="text-xs text-slate-400 truncate">Por ${escapeHtml(item.alias)} · Ref ${escapeHtml(String(item.numRef))}</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${esActual ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">
+            ${esActual ? 'SONANDO' : 'PAGADO'}
+          </span>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function mostrarFeedback(texto, tipo) {
+      const feedback = document.getElementById('pay-feedback');
+      const estilos = {
+        info: 'mt-4 rounded-xl px-4 py-3 text-sm border bg-cyan-950/60 border-cyan-700 text-cyan-200',
+        ok: 'mt-4 rounded-xl px-4 py-3 text-sm border bg-emerald-950/60 border-emerald-700 text-emerald-200',
+        error: 'mt-4 rounded-xl px-4 py-3 text-sm border bg-rose-950/60 border-rose-700 text-rose-200'
+      };
+      feedback.className = estilos[tipo] || estilos.info;
+      feedback.textContent = texto;
+      feedback.classList.remove('hidden');
+    }
+
+    document.getElementById('form-pedido').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      let cancionId = '';
+      let estiloId = '';
+      let titulo = '';
+
+      if (modoPersonalizado) {
+        titulo = document.getElementById('input-custom-titulo').value.trim();
+        if (!titulo) {
+          mostrarFeedback('Escribe el nombre de la canción que deseas pedir.', 'error');
+          return;
+        }
+        cancionId = normalizarIdCancion(titulo);
+        estiloId = document.getElementById('select-estilo').value;
+        if (colaServidor.some((item) => item.cancionId === cancionId || item.titulo.toLowerCase() === titulo.toLowerCase())) {
+          mostrarFeedback(`La canción "${titulo}" ya está en la cola activa.`, 'error');
+          return;
+        }
+      } else {
+        cancionId = document.getElementById('select-cancion').value;
+        estiloId = cancionId;
+        const track = catalogo.find((t) => t.id === cancionId);
+        if (!track) {
+          mostrarFeedback('No hay canciones disponibles en este momento.', 'error');
+          return;
+        }
+        titulo = track.titulo;
+      }
+
+      const alias = document.getElementById('input-alias').value.trim() || 'Anónimo';
+      const monto = Number(document.getElementById('input-monto').value) || 1;
+      const btnGenerar = document.getElementById('btn-generar');
+
+      btnGenerar.disabled = true;
+      btnGenerar.textContent = 'Generando QR CoDi...';
+
+      try {
+        const res = await fetch('/api/cobros/jukebox', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cancionId,
+            estiloId,
+            titulo,
+            alias,
+            monto,
+            expiration: 0
+          })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          mostrarFeedback(data.error || 'No se pudo generar el QR CoDi.', 'error');
+          return;
+        }
+
+        ordenActiva = data;
+        mostrarFeedback(`QR CoDi generado (Ref: ${data.numRef}). Escanéalo para pagar.`, 'info');
+
+        document.getElementById('qr-ref').textContent = data.numRef;
+        document.getElementById('qr-song-label').textContent = `${data.titulo} · $${Number(data.monto).toFixed(2)} MXN`;
+
+        const badge = document.getElementById('qr-badge');
+        badge.textContent = 'PENDIENTE';
+        badge.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+
+        const qrImg = document.getElementById('qr-img');
+        if (data.qrDataUrl) {
+          qrImg.src = data.qrDataUrl;
+        }
+
+        const btnSimular = document.getElementById('btn-simular-pago');
+        btnSimular.disabled = false;
+        btnSimular.classList.remove('opacity-50');
+
+        document.getElementById('qr-card').classList.remove('hidden');
+      } catch (err) {
+        console.error('Error al generar cobro:', err);
+        mostrarFeedback('Error de conexión con el servidor al generar el cobro.', 'error');
+      } finally {
+        btnGenerar.disabled = false;
+        btnGenerar.textContent = 'Generar QR CoDi para pagar';
+      }
+    });
+
+    async function simularPagoWebhook() {
+      if (!ordenActiva || !ordenActiva.numRef) return;
+      const btnSimular = document.getElementById('btn-simular-pago');
+      btnSimular.disabled = true;
+      btnSimular.classList.add('opacity-50');
+
+      try {
+        const fakeTxId = '01JDEMO' + Date.now();
+        const res = await fetch('/api/webhooks/pey', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: ordenActiva.monto || 1,
+            apiKeyId: 'demo_key',
+            codiQrId: ordenActiva.codiQrId || 'qr_demo',
+            concept: 'Jukebox: ' + (ordenActiva.titulo || 'Pista'),
+            datePaid: Math.floor(Date.now() / 1000),
+            metadata: {},
+            numRef: String(ordenActiva.numRef),
+            transactionId: fakeTxId,
+            type: 'codi.qr.payment_received'
+          })
+        });
+
+        if (res.ok) {
+          marcarOrdenComoPagada();
+          await refrescarDatos();
+        } else {
+          btnSimular.disabled = false;
+          btnSimular.classList.remove('opacity-50');
+          mostrarFeedback('El servidor rechazó la simulación del webhook.', 'error');
+        }
+      } catch (err) {
+        console.error('Error simulando pago:', err);
+        btnSimular.disabled = false;
+        btnSimular.classList.remove('opacity-50');
+        mostrarFeedback('No se pudo conectar con /api/webhooks/pey.', 'error');
+      }
+    }
+
+    function marcarOrdenComoPagada() {
+      if (!ordenActiva) return;
+      const badge = document.getElementById('qr-badge');
+      badge.textContent = 'PAGADO';
+      badge.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+      const btnSimular = document.getElementById('btn-simular-pago');
+      btnSimular.disabled = true;
+      btnSimular.classList.add('opacity-50');
+
+      mostrarFeedback(`¡Pago confirmado! "${ordenActiva.titulo}" ya está en la Pantalla Escenario.`, 'ok');
+      ordenActiva = null;
+    }
+
+    async function siguienteCancion() {
+      try {
+        const res = await fetch('/api/cola/siguiente', { method: 'POST' });
+        if (res.ok) {
+          await refrescarDatos();
+        }
+      } catch (err) {
+        console.error('Error al avanzar pista:', err);
+      }
+    }
+
+    async function refrescarDatos() {
+      const syncStatus = document.getElementById('sync-status');
+      try {
+        const resCola = await fetch('/api/cola');
+        if (resCola.ok) {
+          const dataCola = await resCola.json();
+          colaServidor = dataCola.cola || [];
+          syncStatus.textContent = `En vivo · ${colaServidor.length} ${colaServidor.length === 1 ? 'pista en cola' : 'pistas en cola'}`;
+          renderCatalogo();
+          renderStage();
+        }
+
+        // Si hay una orden pendiente visible en móvil, revisamos si ya se pagó vía CoDi real
+        if (ordenActiva && ordenActiva.numRef) {
+          const resOrden = await fetch(`/api/ordenes/${encodeURIComponent(ordenActiva.numRef)}`);
+          if (resOrden.ok) {
+            const dataOrden = await resOrden.json();
+            if (dataOrden.estado === 'PAGADO') {
+              marcarOrdenComoPagada();
+            }
+          }
+        }
+      } catch (_) {
+        syncStatus.textContent = 'Reconectando con servidor...';
+      }
+    }
+
+    // Inicializa la vista según el parámetro ?vista=pagar o ?vista=pantalla
+    (function init() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const vistaInicial = params.get('vista') === 'pantalla' ? 'pantalla' : 'pagar';
+        switchView(vistaInicial);
+      } catch (_) {
+        switchView('pagar');
+      }
+      renderCatalogo();
+      renderStage();
+      refrescarDatos();
+      setInterval(refrescarDatos, 2000);
+    })();
+  </script>
+</body>
+</html>
