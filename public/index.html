@@ -85,9 +85,7 @@
   </header>
 
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-10">
-    <!-- ========================================================= -->
     <!-- VISTA 1: PANTALLA EXCLUSIVA PARA PEDIR Y PAGAR CON CODI   -->
-    <!-- ========================================================= -->
     <section id="view-pagar" class="max-w-lg mx-auto">
       <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
         <div class="mb-6">
@@ -235,9 +233,7 @@
       </div>
     </section>
 
-    <!-- ========================================================= -->
     <!-- VISTA 2: PANTALLA ESCENARIO CON DISCO DE VINILO AL CENTRO -->
-    <!-- ========================================================= -->
     <section id="view-pantalla" class="hidden">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         <!-- Columna izquierda / central: Disco de Vinilo giratorio -->
@@ -247,7 +243,6 @@
             EN VIVO EN SALA
           </div>
 
-          <!-- Disco de vinilo grande en el centro -->
           <div class="relative w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center my-2">
             <div class="absolute inset-2 rounded-full bg-gradient-to-tr from-cyan-500/25 via-indigo-500/20 to-fuchsia-500/25 blur-xl"></div>
 
@@ -255,7 +250,6 @@
               id="vinyl-disc"
               class="relative w-full h-full rounded-full vinyl-grooves vinyl-paused border-4 border-slate-800 shadow-[0_0_50px_rgba(0,0,0,0.85)] flex items-center justify-center"
             >
-              <!-- Etiqueta central con el nombre de la canción -->
               <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 p-3 flex flex-col items-center justify-center text-slate-950 shadow-inner border-4 border-slate-950/80">
                 <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest opacity-80">
                   Jukebox Social
@@ -295,21 +289,21 @@
                 onclick="toggleAudioSala()"
                 class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer shadow-lg shadow-amber-500/20"
               >
-                🔊 Activar sonido en sala
+                Activar sonido en sala
               </button>
               <button
                 type="button"
                 onclick="siguienteCancion()"
                 class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-white transition cursor-pointer"
               >
-                ⏭ Terminar pista actual (Siguiente)
+                 Terminar pista actual (Siguiente)
               </button>
               <button
                 type="button"
                 onclick="switchView('pagar')"
                 class="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs sm:text-sm font-semibold text-cyan-300 transition cursor-pointer"
               >
-                + Pedir otra canción
+                Pedir otra canción
               </button>
             </div>
           </div>
@@ -376,9 +370,7 @@
         .replace(/^_|_$/g, '');
     }
 
-    // =========================================================
     // MOTOR DE AUDIO AMBIENTAL (WEB AUDIO API SIN MP3 EXTERNOS)
-    // =========================================================
     const perfilesMusicales = {
       track_01: { tempo: 420, wave: 'sine', notes: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63] }, // Lo-Fi Chill
       track_02: { tempo: 240, wave: 'sawtooth', notes: [220.00, 261.63, 329.63, 440.00, 392.00, 329.63] }, // Synthwave
@@ -397,10 +389,10 @@
       const btn = document.getElementById('btn-toggle-audio');
       if (!btn) return;
       if (audioHabilitado) {
-        btn.textContent = '🔇 Silenciar sonido';
+        btn.textContent = 'Silenciar sonido';
         btn.className = 'px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer shadow-lg shadow-emerald-500/20';
       } else {
-        btn.textContent = '🔊 Activar sonido en sala';
+        btn.textContent = 'Activar sonido en sala';
         btn.className = 'px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer shadow-lg shadow-amber-500/20';
       }
     }
